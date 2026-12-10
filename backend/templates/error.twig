@@ -1,0 +1,12 @@
+{% extends "layout.twig" %}
+
+{% block title %}{{ title }} · Smart OCR Analyzer{% endblock %}
+
+{% block content %}
+    <section class="content-card error-page">
+        <span class="error-code">404</span>
+        <h1>{{ title }}</h1>
+        <p class="muted">{{ message }}</p>
+        <a class="button button-primary" href="/">Zpět na přehled</a>
+    </section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "layout.twig" %}
+
+{% block title %}Historie · Smart OCR Analyzer{% endblock %}
+
+{% block content %}
+    <section class="page-heading heading-with-action">
+        <div>
+            <p class="eyebrow">Archiv</p>
+            <h1>Historie analýz</h1>
+            <p class="muted">Přehled uložených obrázků a rozpoznaného textu.</p>
+        </div>
+        <a class="button button-primary" href="/upload">+ Nová analýza</a>
+    </section>
+
+    <section class="content-card">
+        {% if analyses %}
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Soubor</th><th>Datum</th><th>Stav</th><th>Model</th><th></th></tr></thead>
+                    <tbody>
+                    {% for analysis in analyses %}
+                        <tr id="analysis-row-{{ analysis.id }}">
+                            <td class="file-cell">
+                                <img class="history-thumbnail" src="/api/analyses/{{ analysis.id }}/image" alt="">
+                                <a class="file-link" href="/analyses/{{ analysis.id }}">{{ analysis.filename }}</a>
+                            </td>
+                            <td class="muted">{{ analysis.created_at|date("d. m. Y H:i") }}</td>
+                            <td><span class="status status-{{ analysis.status }}">{% if analysis.status == "completed" %}Dokončeno{% elseif analysis.status == "processing" %}Zpracovává se{% else %}Neúspěšné{% endif %}</span></td>
+                            <td class="muted">{{ analysis.model_name|default("—") }}</td>
+                            <td class="row-actions">
+                                <a class="row-arrow" href="/analyses/{{ analysis.id }}" aria-label="Otevřít analýzu">→</a>
+                                <button class="icon-button delete-analysis" type="button" data-analysis-id="{{ analysis.id }}" aria-label="Smazat {{ analysis.filename }}">×</button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if total_pages > 1 %}
+                <nav class="pagination" aria-label="Stránkování">
+                    {% if page > 1 %}<a class="button button-secondary button-small" href="/analyses?page={{ page - 1 }}">← Novější</a>{% endif %}
+                    <span class="muted">Strana {{ page }} z {{ total_pages }}</span>
+                    {% if page < total_pages %}<a class="button button-secondary button-small" href="/analyses?page={{ page + 1 }}">Starší →</a>{% endif %}
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="empty-state">
+                <span class="empty-icon" aria-hidden="true">▧</span>
+                <h3>Historie je zatím prázdná</h3>
+                <p>Po první analýze zde najdete její výsledek.</p>
+                <a class="button button-secondary" href="/upload">Nahrát obrázek</a>
+            </div>
+        {% endif %}
+    </section>
+    <p class="form-message" id="history-message" role="status" aria-live="polite"></p>
+{% endblock %}

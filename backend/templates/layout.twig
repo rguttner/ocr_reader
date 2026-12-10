@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="cs">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>{% block title %}Smart OCR Analyzer{% endblock %}</title>
+    <link rel="stylesheet" href="/assets/css/app.css">
+    <script src="/assets/js/app.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/">
+            <span class="brand-mark" aria-hidden="true">O</span>
+            <span>Smart <strong>OCR</strong></span>
+        </a>
+        <nav class="main-nav" aria-label="Hlavní navigace">
+            <a href="/">Přehled</a>
+            <a href="/analyses">Historie</a>
+        </nav>
+        <a class="button button-primary button-small" href="/upload">+ Nová analýza</a>
+    </header>
+    <main class="page-shell">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="footer">Smart OCR Analyzer <span>·</span> Text z obrázků, jednoduše.</footer>
+</body>
+</html>

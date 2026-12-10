@@ -1,0 +1,24 @@
+# Environment and secrets
+.env
+**/.env
+
+# PHP / Composer
+backend/vendor/
+
+# Python
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+
+# Uploaded files and generated model data
+backend/uploads/*
+!backend/uploads/.gitkeep
+ai-service/models/*
+!ai-service/models/.gitkeep
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

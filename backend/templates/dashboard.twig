@@ -1,0 +1,63 @@
+{% extends "layout.twig" %}
+
+{% block title %}Přehled · Smart OCR Analyzer{% endblock %}
+
+{% block content %}
+    <section class="page-heading heading-with-action">
+        <div>
+            <p class="eyebrow">Pracovní prostor</p>
+            <h1>Přehled analýz</h1>
+            <p class="muted">Nahrajte obrázek a nechte z něj vytěžit text.</p>
+        </div>
+        <a class="button button-primary" href="/upload">Začít novou analýzu <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="stats-grid" aria-label="Statistiky analýz">
+        <article class="stat-card">
+            <span class="stat-icon icon-blue" aria-hidden="true">▤</span>
+            <div><p>Celkem analýz</p><strong>{{ stats.total }}</strong></div>
+        </article>
+        <article class="stat-card">
+            <span class="stat-icon icon-green" aria-hidden="true">✓</span>
+            <div><p>Dokončené</p><strong>{{ stats.completed }}</strong></div>
+        </article>
+        <article class="stat-card">
+            <span class="stat-icon icon-red" aria-hidden="true">!</span>
+            <div><p>Neúspěšné</p><strong>{{ stats.failed }}</strong></div>
+        </article>
+    </section>
+
+    <section class="content-card">
+        <div class="section-heading">
+            <div><p class="eyebrow">Nedávná aktivita</p><h2>Poslední analýzy</h2></div>
+            <a class="text-link" href="/analyses">Zobrazit historii <span aria-hidden="true">→</span></a>
+        </div>
+        {% if analyses %}
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Soubor</th><th>Datum</th><th>Stav</th><th></th></tr></thead>
+                    <tbody>
+                    {% for analysis in analyses %}
+                        <tr>
+                            <td class="file-cell">
+                                <img class="history-thumbnail" src="/api/analyses/{{ analysis.id }}/image" alt="">
+                                <a class="file-link" href="/analyses/{{ analysis.id }}">{{ analysis.filename }}</a>
+                            </td>
+                            <td class="muted">{{ analysis.created_at|date("d. m. Y H:i") }}</td>
+                            <td><span class="status status-{{ analysis.status }}">{% if analysis.status == "completed" %}Dokončeno{% elseif analysis.status == "processing" %}Zpracovává se{% else %}Neúspěšné{% endif %}</span></td>
+                            <td><a class="row-arrow" href="/analyses/{{ analysis.id }}" aria-label="Otevřít analýzu">→</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <span class="empty-icon" aria-hidden="true">▧</span>
+                <h3>Zatím tu nic není</h3>
+                <p>Vaše první OCR analýza se zobrazí právě tady.</p>
+                <a class="button button-secondary" href="/upload">Nahrát první obrázek</a>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

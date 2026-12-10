@@ -1,0 +1,38 @@
+{% extends "layout.twig" %}
+
+{% block title %}Nová analýza · Smart OCR Analyzer{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <a class="back-link" href="/">← Zpět na přehled</a>
+        <p class="eyebrow">Nová analýza</p>
+        <h1>Nahrajte obrázek</h1>
+        <p class="muted">Rozpoznáme text z účtenky, dokumentu nebo fotografie.</p>
+    </section>
+
+    <section class="content-card upload-card">
+        <form id="upload-form">
+            <label class="drop-zone" id="drop-zone" for="image-file">
+                <input id="image-file" name="file" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+                <span class="upload-icon" aria-hidden="true">↑</span>
+                <strong>Přetáhněte obrázek sem</strong>
+                <span class="muted">nebo kliknutím vyberte soubor</span>
+                <span class="file-hint">JPG nebo PNG · maximálně 10 MB</span>
+            </label>
+            <div class="preview-wrap" id="preview-wrap" hidden>
+                <img id="image-preview" alt="Náhled vybraného obrázku">
+                <div class="preview-meta">
+                    <strong id="file-name"></strong>
+                    <span class="muted" id="file-size"></span>
+                </div>
+                <button class="button button-quiet" id="remove-file" type="button" aria-label="Odebrat obrázek">Odebrat</button>
+            </div>
+            <p class="form-message" id="upload-message" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+                <a class="button button-secondary" href="/">Zrušit</a>
+                <button class="button button-primary" id="submit-upload" type="submit" disabled>Spustit OCR <span aria-hidden="true">→</span></button>
+            </div>
+        </form>
+    </section>
+    <p class="privacy-note"><span aria-hidden="true">◈</span> Nahrané obrázky se ukládají soukromě a nejsou veřejně přístupné.</p>
+{% endblock %}

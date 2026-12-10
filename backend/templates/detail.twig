@@ -1,0 +1,85 @@
+{% extends "layout.twig" %}
+
+{% block title %}Analýza {{ analysis.id }} · Smart OCR Analyzer{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <a class="back-link" href="/analyses">← Zpět na historii</a>
+        <div class="detail-title">
+            <div>
+                <p class="eyebrow">Analýza #{{ analysis.id }}</p>
+                <h1>{{ analysis.filename }}</h1>
+            </div>
+            <span class="status status-{{ analysis.status }}">{% if analysis.status == "completed" %}Dokončeno{% elseif analysis.status == "processing" %}Zpracovává se{% else %}Neúspěšné{% endif %}</span>
+        </div>
+    </section>
+
+    {% if analysis.status == "failed" %}
+        <div class="alert alert-error" role="alert">{{ analysis.error_message|default("OCR analýza se nezdařila.") }}</div>
+    {% endif %}
+
+    <div class="detail-grid">
+        <section class="content-card image-card">
+            <div class="section-heading">
+                <div><p class="eyebrow">Vstupní soubor</p><h2>Originální obrázek</h2></div>
+                <span class="muted">{{ (analysis.file_size / 1024)|number_format(0, ",", " ") }} KB</span>
+            </div>
+            <div class="image-viewer">
+                <img src="/api/analyses/{{ analysis.id }}/image" alt="Nahraný obrázek {{ analysis.filename }}">
+                {% if analysis.text_blocks %}
+                    <svg class="image-overlays" viewBox="0 0 {{ image_dimensions.width }} {{ image_dimensions.height }}" preserveAspectRatio="none" aria-hidden="true">
+                        {% for block in analysis.text_blocks %}
+                            <polygon points="{{ block.polygon_points }}" />
+                        {% endfor %}
+                    </svg>
+                {% endif %}
+            </div>
+            <p class="image-caption">Zvýrazněné oblasti odpovídají rozpoznaným textovým blokům.</p>
+        </section>
+
+        <section class="content-card result-card">
+            <div class="section-heading">
+                <div><p class="eyebrow">Výsledek OCR</p><h2>Rozpoznaný text</h2></div>
+                {% if analysis.status == "completed" %}
+                    <div class="text-actions">
+                        <button class="button button-secondary button-small" id="copy-text" type="button">Kopírovat</button>
+                        <button class="button button-secondary button-small" id="download-text" type="button">Stáhnout TXT</button>
+                    </div>
+                {% endif %}
+            </div>
+            {% if analysis.full_text is not empty %}
+                <textarea class="recognized-text" id="recognized-text" readonly aria-label="Rozpoznaný text">{{ analysis.full_text }}</textarea>
+            {% elseif analysis.status == "completed" %}
+                <div class="empty-result"><span aria-hidden="true">⌕</span><p>Na obrázku nebyl rozpoznán žádný text.</p></div>
+            {% else %}
+                <div class="empty-result"><span aria-hidden="true">…</span><p>Výsledek zatím není k dispozici.</p></div>
+            {% endif %}
+            <p class="form-message" id="detail-message" role="status" aria-live="polite"></p>
+            <div class="analysis-meta">
+                <div><span class="muted">Datum analýzy</span><strong>{{ analysis.created_at|date("d. m. Y H:i") }}</strong></div>
+                <div><span class="muted">Použitý model</span><strong>{{ analysis.model_name|default("—") }}</strong></div>
+                <div><span class="muted">Textové oblasti</span><strong>{{ analysis.text_blocks|length }}</strong></div>
+            </div>
+        </section>
+    </div>
+
+    <section class="content-card blocks-card">
+        <div class="section-heading">
+            <div><p class="eyebrow">Detaily</p><h2>Rozpoznané textové oblasti</h2></div>
+            <span class="block-count">{{ analysis.text_blocks|length }} bloků</span>
+        </div>
+        {% if analysis.text_blocks %}
+            <ol class="block-list">
+                {% for block in analysis.text_blocks %}
+                    <li class="block-item">
+                        <span class="block-number">{{ loop.index }}</span>
+                        <p>{{ block.text }}</p>
+                        <span class="confidence">{{ (block.confidence * 100)|number_format(1, ",", " ") }} % jistota</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p class="muted">Analýza neobsahuje žádné textové oblasti.</p>
+        {% endif %}
+    </section>
+{% endblock %}
