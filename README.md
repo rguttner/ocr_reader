@@ -1,84 +1,201 @@
 # Smart OCR Analyzer
 
-Webová aplikace pro nahrání obrázku, rozpoznání textu pomocí PaddleOCR a uložení výsledků do PostgreSQL.
+Webová aplikace pro rozpoznávání textu z obrázků. Aplikace běží výhradně v Ubuntu pod WSL 2; Windows se používá pouze pro VS Code Remote - WSL, Claude Code a webový prohlížeč.
 
-## Architektura
+## Struktura
 
-- `backend/` – PHP REST API a webová aplikace; databázový přístup přes Dibi.
-- `ai-service/` – samostatná Python služba s FastAPI a PaddleOCR.
+- `public/` – PHP vstupní bod a statické soubory včetně JavaScriptu a CSS.
+- `src/` – PHP controllery, Action Router, Engines, Services a Repository.
+- `templates/` – Twig šablony.
+- `migrations/` – SQL migrace PostgreSQL.
+- `uploads/` – soukromé nahrané obrázky; obsah není verzovaný.
+- `ocr_reader/` – interní FastAPI služba, její testy a Python prostředí.
 - `docs/` – dokumentace API.
+- `composer.json` a `composer.lock` – PHP závislosti.
 
-PHP a Python služba spolu komunikují přes HTTP. Python služba nemá přímý přístup k databázi.
+PHP backend komunikuje s OCR službou přes `http://127.0.0.1:8001`. OCR služba nemá přímý přístup do databáze. PHP API je dostupné na `http://127.0.0.1:8000`.
 
-## Požadavky
+Ověřená OCR konfigurace: Python 3.11.18, PaddlePaddle 3.4.0 CPU, PaddleOCR 3.8.0, čeština `cs` a model `PP-OCRv6_medium`. Modely `PP-OCRv6_medium_det` a `PP-OCRv6_medium_rec` se načtou jednou při startu služby. První start je stáhne do uživatelské cache. V tomto WSL prostředí musí být `PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=0`; výchozí oneDNN režim při inferenci selhával.
 
-- PHP 8.5 s rozšířením pro PostgreSQL (`pgsql`) a Composerem.
-- PostgreSQL.
-- Python 3.11 nebo 3.12 pro OCR službu.
-- Pro pohodlné spuštění také PowerShell.
+## Požadavky a instalace nástrojů
 
-Python OCR prostředí bylo ověřeno na Pythonu 3.11.9, PaddlePaddle 3.4.0 a PaddleOCR 3.8.0 s CPU. Používá PP-OCRv6 medium; pro češtinu se nastavuje jazyk `cs` (viz [oficiální přehled OCR pipeline a jazyků](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/OCR.html)). OCR model se načítá jednou při startu Python služby. První start může stáhnout modelové soubory.
+Použijte Ubuntu 22.04 pod WSL 2. Systémový Python nenahrazujte.
 
-## Instalace a konfigurace
+### PHP 8.5 a PostgreSQL
 
-1. Vytvořte PostgreSQL databázi `smart_ocr_analyzer`.
-2. Zkopírujte `backend/.env.example` do `backend/.env`.
-3. Zkopírujte `ai-service/.env.example` do `ai-service/.env`.
-4. V obou souborech nastavte stejnou náhodnou hodnotu `AI_API_KEY`; v `backend/.env` také nastavte PostgreSQL přístupové údaje.
-5. Nainstalujte PHP závislosti a vytvořte databázové tabulky:
+Pokud balíčky PHP 8.5 nejsou dostupné, nejprve přidejte PPA `ondrej/php` (zdroj balíčků PHP), aktualizujte seznam balíčků a nainstalujte CLI, PostgreSQL ovladač a potřebná rozšíření. `postgresql` instaluje server; `libgomp1` je nativní CPU knihovna vyžadovaná PaddlePaddle.
 
-   ```powershell
-   Set-Location backend
-   composer install
-   psql -h 127.0.0.1 -U postgres -d smart_ocr_analyzer -f migrations\001_create_ocr_tables.sql
-   ```
-
-6. Vytvořte Python prostředí a nainstalujte CPU variantu PaddlePaddle a OCR službu:
-
-   ```powershell
-   Set-Location ai-service
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   python -m pip install --upgrade pip
-   python -m pip install "paddlepaddle>=3.0,<4" -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
-   python -m pip install -r requirements.txt
-   ```
-
-## Spuštění
-
-Spusťte dva terminály z kořenového adresáře projektu.
-
-Python OCR service:
-
-```powershell
-Set-Location ai-service
-.\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
+```bash
+sudo apt install -y software-properties-common
+sudo add-apt-repository ppa:ondrej/php
+sudo apt update
+sudo apt install -y php8.5-cli php8.5-curl php8.5-mbstring php8.5-pgsql php8.5-xml php8.5-zip postgresql libgomp1
 ```
 
-PHP web a API:
+`sudo apt install` přidává systémové balíčky. Přidání PPA zpřístupní PHP 8.5 pro Ubuntu 22.04. V aktuálním ověřeném WSL prostředí už jsou PHP 8.5.13, požadovaná rozšíření, PostgreSQL 14 a `libgomp1` nainstalované.
 
-```powershell
-Set-Location backend
-php -S localhost:8000 -t public public\router.php
+Ověřte:
+
+```bash
+php -v
+php -m
+composer --version
+pg_lsclusters
+pg_isready -h 127.0.0.1 -p 5432
 ```
 
-Web aplikace je na `http://localhost:8000`; kontrola AI služby na `http://127.0.0.1:8001/health` a její Swagger UI na `http://127.0.0.1:8001/docs`.
+Composer 2.11.3 je v tomto prostředí nainstalován v `/usr/local/bin/composer`. Nepoužívejte balíček `composer` z Ubuntu 22.04, jeho repozitář nabízí starší verzi. Pokud Composer 2.11.3 chybí, stáhněte a ověřte instalátor podle jeho SHA-384 podpisu:
 
-PHP upload limit je 10 MB. Pokud výchozí `php.ini` nastavuje nižší `upload_max_filesize` nebo `post_max_size`, spusťte vývojový server s limity alespoň 11 MB a 12 MB:
-
-```powershell
-php -d upload_max_filesize=11M -d post_max_size=12M -S localhost:8000 -t public public\router.php
+```bash
+curl -fsSLo composer-setup.php https://getcomposer.org/installer
+EXPECTED_CHECKSUM="$(curl -fsSL https://composer.github.io/installer.sig)"
+ACTUAL_CHECKSUM="$(php -r "echo hash_file('sha384', 'composer-setup.php');")"
+if [ "$EXPECTED_CHECKSUM" != "$ACTUAL_CHECKSUM" ]; then
+  echo "Composer installer checksum mismatch" >&2
+  rm -- composer-setup.php
+  exit 1
+fi
+sudo php composer-setup.php --version=2.11.3 --install-dir=/usr/local/bin --filename=composer
+rm -- composer-setup.php
 ```
 
-## Testy
+`sudo php composer-setup.php` instaluje ověřený spustitelný soubor do `/usr/local/bin`; předchozí příkaz porovnává kontrolní součet s hodnotou z oficiálního serveru. Další informace jsou v [oficiálním návodu Composeru](https://getcomposer.org/download/).
 
-```powershell
-Set-Location ai-service
-.\.venv\Scripts\Activate.ps1
-python -m pytest
+### Python 3.11 přes uv
+
+Nainstalujte `uv` pro svého WSL uživatele a přidejte jeho složku do aktuálního shellu:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv --version
+uv python install 3.11
+uv python find 3.11
 ```
 
-Testy Python služby pokrývají normalizaci OCR výstupu, zachování české diakritiky, čtyřbodové souřadnice, prázdný výsledek, health endpoint, API klíč a nepodporované/neplatné obrázky. K provozu PHP části je nutný Composer, PHP rozšíření `pgsql` a spuštěný PostgreSQL.
+`uv` instaluje vlastní stabilní Python 3.11 vedle systémového Pythonu. Vytvořte projektové Linuxové prostředí a nainstalujte závislosti podle existujícího `requirements.txt`:
 
-PHP REST endpointy a ukázky odpovědí jsou popsány v [docs/api.md](docs/api.md).
+```bash
+cd ~/projects/OCR_reader
+uv venv --seed --python 3.11 ocr_reader/.venv-wsl
+uv pip install \
+  --python ocr_reader/.venv-wsl/bin/python \
+  --find-links https://www.paddlepaddle.org.cn/packages/stable/cpu/paddlepaddle/ \
+  -r ocr_reader/requirements.txt \
+  paddlepaddle==3.4.0
+```
+
+Přídavné omezení `paddlepaddle==3.4.0` vybírá CPU wheel z oficiálního indexu Paddle; ostatní závislosti zůstávají určeny souborem `requirements.txt`. `.venv-wsl` je v `.gitignore`. Nekopírujte ani nepoužívejte Windows `.venv`.
+
+## Konfigurace `.env`
+
+Pokud lokální soubory ještě neexistují, zkopírujte šablony. Příkaz `test` brání přepsání existujících přihlašovacích údajů:
+
+```bash
+cd ~/projects/OCR_reader
+test -f .env || cp .env.example .env
+test -f ocr_reader/.env || cp ocr_reader/.env.example ocr_reader/.env
+chmod 600 .env ocr_reader/.env
+```
+
+V kořenovém `.env` nastavte existující PostgreSQL aplikační účet, jeho heslo a `AI_API_KEY`. V `ocr_reader/.env` nastavte stejný `AI_API_KEY`. Klíč můžete vytvořit lokálně například příkazem `openssl rand -hex 32`; jeho výstup vložte do obou souborů. Nepoužívejte šablonovou hodnotu jako skutečný klíč a neposílejte heslo/API klíč do Git.
+
+Kořenový `.env` má používat `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_NAME=smart_ocr_analyzer` a `PYTHON_API_URL=http://127.0.0.1:8001`. `ocr_reader/.env` musí zachovat `OCR_LANG=cs`, `OCR_MODEL_NAME=PP-OCRv6_medium` a `PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=0`. `.env` soubory jsou ignorované Gitem a doporučená oprávnění jsou `0600`.
+
+## PostgreSQL
+
+Spusťte službu a ověřte dostupnost clusteru:
+
+```bash
+sudo systemctl start postgresql
+pg_lsclusters
+pg_isready -h 127.0.0.1 -p 5432
+```
+
+`systemctl start` spustí již nainstalovaný server; databáze ani role se tím nevytvářejí. Připojte se existujícím aplikačním účtem a zkontrolujte tabulky:
+
+```bash
+read -r -p "Existující PostgreSQL aplikační uživatel: " DB_USER
+psql -h 127.0.0.1 -p 5432 -U "$DB_USER" -d smart_ocr_analyzer -W -c '\dt'
+```
+
+Heslo zadávejte do interaktivní výzvy; nedávejte ho do příkazové řádky. Pokud chybí tabulky `ocr_analyses` nebo `ocr_text_blocks`, nejprve zkontrolujte [migraci 001](migrations/001_create_ocr_tables.sql). Migrace vytváří dvě tabulky a indexy; spusťte ji pouze po potvrzení a na správné databázi:
+
+```bash
+cd ~/projects/OCR_reader
+read -r -p "Existující PostgreSQL aplikační uživatel: " DB_USER
+psql -h 127.0.0.1 -p 5432 -U "$DB_USER" -d smart_ocr_analyzer -W -f migrations/001_create_ocr_tables.sql
+```
+
+## Instalace PHP závislostí
+
+`composer install` respektuje `composer.lock`; nepoužívejte `composer update`.
+
+```bash
+cd ~/projects/OCR_reader
+composer install
+composer check-platform-reqs
+```
+
+## Spuštění a zastavení
+
+Spusťte PostgreSQL podle předchozí části, pak otevřete dva WSL terminály. OCR model se při startu služby načte jednou, proto nepoužívejte `uvicorn --reload`.
+
+Terminál 1 – OCR API:
+
+```bash
+cd ~/projects/OCR_reader/ocr_reader
+source .venv-wsl/bin/activate
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+Terminál 2 – PHP web a API:
+
+```bash
+cd ~/projects/OCR_reader
+php -d upload_max_filesize=11M -d post_max_size=12M -S 127.0.0.1:8000 -t public public/router.php
+```
+
+Zastavte každou vývojovou službu klávesami `Ctrl+C` v jejím terminálu. PostgreSQL zastavujte pouze pokud ho nepotřebují jiné WSL aplikace:
+
+```bash
+sudo systemctl stop postgresql
+```
+
+`systemctl stop` zastaví PostgreSQL server, nemaže však databázi ani její data.
+
+## Ověření a testy
+
+V dalším WSL terminálu ověřte oba API:
+
+```bash
+curl -fsS http://127.0.0.1:8001/health
+curl -fsS http://127.0.0.1:8000/api/analyses
+```
+
+Testy Python služby spusťte z adresáře `ocr_reader`:
+
+```bash
+cd ~/projects/OCR_reader/ocr_reader
+.venv-wsl/bin/python -m pytest -q tests
+```
+
+OCR upload přes PHP API:
+
+```bash
+curl -X POST -F "file=@/cesta/k/obrazku.png" http://127.0.0.1:8000/api/ocr
+```
+
+Úspěšný upload vytvoří záznam v databázi a uloží obrázek do `uploads/`. Testujte s vědomím, že záznam je trvalý; nemažte existující data.
+
+Podrobnosti endpointů jsou v [docs/api.md](docs/api.md).
+
+## VS Code a Claude Code
+
+Otevřete Ubuntu terminál WSL a spusťte:
+
+```bash
+code ~/projects/OCR_reader
+```
+
+VS Code musí otevřít projekt přes rozšíření Remote - WSL. Claude Code spusťte v terminálu WSL nebo používejte jeho rozšíření připojené k tomuto WSL workspace. Neotevírejte projekt z cesty `/mnt/c/...`; zdrojové soubory a virtuální prostředí musí zůstat v Linuxovém souborovém systému.

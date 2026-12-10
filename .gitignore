@@ -3,19 +3,20 @@
 **/.env
 
 # PHP / Composer
-backend/vendor/
+/vendor/
 
 # Python
 **/.venv/
+**/.venv-wsl/
 **/__pycache__/
 **/*.py[cod]
 **/.pytest_cache/
 
 # Uploaded files and generated model data
-backend/uploads/*
-!backend/uploads/.gitkeep
-ai-service/models/*
-!ai-service/models/.gitkeep
+/uploads/*
+!/uploads/.gitkeep
+/ocr_reader/models/*
+!/ocr_reader/models/.gitkeep
 
 # IDE and OS
 .idea/

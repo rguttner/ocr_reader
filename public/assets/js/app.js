@@ -2,6 +2,25 @@ const formatBytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 const maxUploadBytes = 10 * 1024 * 1024;
 const allowedTypes = new Set(["image/jpeg", "image/png"]);
 
+const fetchJson = async (url, options) => {
+    const response = await fetch(url, options);
+    let result;
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("Server vrátil neplatnou JSON odpověď.");
+    }
+
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+        throw new Error("Server vrátil neplatnou JSON odpověď.");
+    }
+    if (!response.ok) {
+        throw new Error(typeof result.error === "string" ? result.error : "Požadavek se nepodařilo dokončit.");
+    }
+
+    return result;
+};
+
 const uploadForm = document.querySelector("#upload-form");
 if (uploadForm) {
     const fileInput = document.querySelector("#image-file");
@@ -84,9 +103,7 @@ if (uploadForm) {
         setMessage("Probíhá rozpoznávání textu. Může to chvíli trvat…");
 
         try {
-            const response = await fetch("/api/ocr", { method: "POST", body });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Analýzu se nepodařilo dokončit.");
+            const result = await fetchJson("/api/ocr", { method: "POST", body });
             window.location.assign(`/analyses/${result.id}`);
         } catch (error) {
             setMessage(error.message || "Nepodařilo se spojit se serverem.", true);
@@ -103,9 +120,8 @@ for (const button of document.querySelectorAll(".delete-analysis")) {
         const message = document.querySelector("#history-message");
         button.disabled = true;
         try {
-            const response = await fetch(`/api/analyses/${id}`, { method: "DELETE" });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error || "Analýzu se nepodařilo smazat.");
+            const result = await fetchJson(`/api/analyses/${id}`, { method: "DELETE" });
+            if (result.deleted !== true) throw new Error("Analýzu se nepodařilo smazat.");
             document.querySelector(`#analysis-row-${CSS.escape(id)}`)?.remove();
             message.textContent = "Analýza byla smazána.";
             message.classList.remove("is-error");

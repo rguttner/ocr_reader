@@ -147,6 +147,19 @@ final class OcrRepository
         return $analysis;
     }
 
+    /** @return array{filepath: string, mime_type: string}|null */
+    public function findImage(int $id): ?array
+    {
+        $row = $this->database->query(
+            'SELECT filepath, mime_type
+             FROM ocr_analyses
+             WHERE id = %i',
+            $id
+        )->fetch();
+
+        return $row?->toArray();
+    }
+
     public function countAnalyses(): int
     {
         return (int) $this->database->query('SELECT COUNT(*) FROM ocr_analyses')->fetchSingle();

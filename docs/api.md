@@ -1,13 +1,13 @@
 # API
 
-Základní URL PHP API je `http://localhost:8000`. Obrázky se validují a ukládají PHP backendem; OCR požadavek dále zpracovává interní FastAPI služba.
+Základní URL PHP API je `http://127.0.0.1:8000`. Obrázky se validují a ukládají PHP backendem; OCR požadavek dále zpracovává interní FastAPI služba.
 
 ## `POST /api/ocr`
 
 Nahraje obrázek jako `multipart/form-data` s polem `file`. Podporované jsou JPG/JPEG a PNG do 10 MB.
 
-```powershell
-curl.exe -X POST -F "file=@ucet.jpg" http://localhost:8000/api/ocr
+```bash
+curl -X POST -F "file=@ucet.jpg" http://127.0.0.1:8000/api/ocr
 ```
 
 Při úspěchu vrací HTTP 201:

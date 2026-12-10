@@ -47,7 +47,9 @@ final class PythonApiService
         } catch (TransferException $error) {
             throw new RuntimeException('OCR service is unavailable.', 0, $error);
         } finally {
-            fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
         if ($response->getStatusCode() !== 200) {
